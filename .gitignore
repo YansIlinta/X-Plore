@@ -1,0 +1,5 @@
+/bin/
+/out/
+*.test
+*.prof
+.env

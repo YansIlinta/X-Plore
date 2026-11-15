@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "profile": "host3_micro",
+  "guarantee_profile": "fake_model",
+  "index": {
+    "impl": "gomap"
+  },
+  "fanout": {
+    "planner": "memory",
+    "transport": "memory",
+    "overlay": "none",
+    "subscription": "broadcast",
+    "room_partition_fixed": true,
+    "compare_topology": false,
+    "redis_sharded": false,
+    "redis_subchannels": 1
+  },
+  "sfar": {
+    "heat": "off",
+    "drift": "off",
+    "head_move": false,
+    "split_merge": false,
+    "churn_penalty": 0,
+    "cooldown_ms": "0"
+  },
+  "cache": {
+    "backend": "memory"
+  },
+  "heat": {
+    "transport": "memory"
+  },
+  "membership": {
+    "detector": "memory"
+  },
+  "gossip": {
+    "mode": "none"
+  },
+  "raft": {
+    "runtime": "memory",
+    "groups": 1,
+    "placement": "hash_fixed",
+    "online_room_move": false,
+    "prevote": false,
+    "check_quorum": false,
+    "batch": false,
+    "pipeline": 1,
+    "read_mode": "barrier",
+    "lease_max_clock_drift_ms": "0",
+    "lease_max_pause_ms": "0"
+  },
+  "archive": {
+    "mq": "memory",
+    "store": "memory",
+    "analytics": "off"
+  },
+  "counters": {
+    "backend": "local",
+    "like_flush_ms": "1000",
+    "online_ttl_ms": "5000"
+  },
+  "resources": {
+    "memory": {
+      "host_bytes": "268435456",
+      "room_bytes": "33554432",
+      "edge_bytes": "33554432",
+      "fanout_bytes": "33554432",
+      "archive_bytes": "33554432",
+      "cache_bytes": "33554432",
+      "counter_bytes": "16777216"
+    },
+    "disk": {
+      "host_bytes": "67108864",
+      "raft_bytes": "0",
+      "archive_bytes": "0"
+    }
+  }
+}

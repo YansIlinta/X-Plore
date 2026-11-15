@@ -1,0 +1,107 @@
+# 16GiB isolated lab only. This file is configuration, not evidence of a run.
+services:
+  kafka-1:
+    image: apache/kafka:4.1.0
+    hostname: kafka-1
+    ports: ["127.0.0.1:29092:9092"]
+    mem_limit: 1536m
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_LISTENERS: INTERNAL://:19092,CONTROLLER://:9093,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:19092,EXTERNAL://127.0.0.1:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka-1:/var/lib/kafka/data"]
+  kafka-2:
+    image: apache/kafka:4.1.0
+    hostname: kafka-2
+    ports: ["127.0.0.1:39092:9092"]
+    mem_limit: 1536m
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      KAFKA_NODE_ID: 2
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_LISTENERS: INTERNAL://:19092,CONTROLLER://:9093,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:19092,EXTERNAL://127.0.0.1:39092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka-2:/var/lib/kafka/data"]
+  kafka-3:
+    image: apache/kafka:4.1.0
+    hostname: kafka-3
+    ports: ["127.0.0.1:49092:9092"]
+    mem_limit: 1536m
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      KAFKA_NODE_ID: 3
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_LISTENERS: INTERNAL://:19092,CONTROLLER://:9093,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:19092,EXTERNAL://127.0.0.1:49092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka-3:/var/lib/kafka/data"]
+  redis:
+    image: redis:8.0.5
+    ports: ["127.0.0.1:16379:6379"]
+    mem_limit: 256m
+    command: ["redis-server", "--maxmemory", "128mb", "--save", "", "--appendonly", "no"]
+  mysql:
+    image: mysql:8.4
+    profiles: [mysql]
+    ports: ["127.0.0.1:13306:3306"]
+    mem_limit: 1536m
+    environment:
+      MYSQL_DATABASE: xplore
+      MYSQL_USER: xplore
+      MYSQL_PASSWORD: ${XPLORE_DB_PASSWORD:?set an isolated lab password}
+      MYSQL_ROOT_PASSWORD: ${XPLORE_DB_ROOT_PASSWORD:?set an isolated lab root password}
+    command: ["--innodb-buffer-pool-size=268435456"]
+    volumes: ["mysql:/var/lib/mysql"]
+  postgres:
+    image: postgres:17
+    profiles: [postgres]
+    ports: ["127.0.0.1:15432:5432"]
+    mem_limit: 1g
+    environment:
+      POSTGRES_DB: xplore
+      POSTGRES_USER: xplore
+      POSTGRES_PASSWORD: ${XPLORE_DB_PASSWORD:?set an isolated lab password}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+volumes:
+  kafka-1:
+  kafka-2:
+  kafka-3:
+  mysql:
+  postgres:

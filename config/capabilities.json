@@ -1,0 +1,462 @@
+{
+  "schema": 1,
+  "scope": "Full experiment selector availability; R02/R02b isolated runtimes use -runtime-config. Available component packages do not imply all lab16g adapters are runnable.",
+  "fields": [
+    {
+      "key": "index.impl",
+      "options": {
+        "gomap": {
+          "state": "available_lab",
+          "notes": "Default Edge subscription index: Go map with bucket RWMutex."
+        },
+        "hotring": {
+          "state": "available_lab",
+          "notes": "504: handwritten HotRing-style Edge subscription index; experimental, fixed buckets and sampled adaptive heads."
+        }
+      }
+    },
+    {
+      "key": "profile",
+      "options": {
+        "host3_micro": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "lab16g_real": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "guarantee_profile",
+      "options": {
+        "fake_model": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "durable_barrier": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "bounded_clock_lease": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "fanout.planner",
+      "options": {
+        "memory": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "fixed_hash": {
+          "state": "available_lab",
+          "notes": "R02: stable target ring with manual fixed shards; no automatic heat planning."
+        },
+        "consistent_hash": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "greedy": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "sfar": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "fanout.transport",
+      "options": {
+        "memory": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "direct_tree": {
+          "state": "planned",
+          "notes": "Experimental multi-level relay remains unimplemented; default is redis_pubsub, direct is the baseline."
+        },
+        "kafka": {
+          "state": "planned",
+          "notes": "仅保留实验枚举；当前计划 Kafka 仅异步归档。若以后实现 live，必须每订阅目标独立消费，不共享抢消息 consumer group，固定同房 partition。"
+        },
+        "redis_pubsub": {
+          "state": "available_lab",
+          "notes": "R02b: 默认已提交事件广播，PUBLISH/SUBSCRIBE 或 SPUBLISH/SSUBSCRIBE；RedisChannel(env, room, shard) 隔离环境与子频道，默认1个，Edge目标分组订阅其一；断线/缺口/静默尾由Replay恢复。尚未验证多节点Redis Cluster。"
+        },
+        "redis_streams": {
+          "state": "planned",
+          "notes": "尚未实现；广播必须独立目标消费，不能共享 consumer group 抢消息。"
+        },
+        "direct": {
+          "state": "available_lab",
+          "notes": "R02: committed room HTTP/2 stream directly to Edge; isolated runtime config. No separate relay process."
+        }
+      }
+    },
+    {
+      "key": "fanout.overlay",
+      "options": {
+        "none": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "explicit_tree": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "plumtree": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "fanout.subscription",
+      "options": {
+        "broadcast": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "shared_consumer_group": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "sfar.heat",
+      "options": {
+        "off": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "on": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "sfar.drift",
+      "options": {
+        "off": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "periodic": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "detect": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "cache.backend",
+      "options": {
+        "none": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "memory": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "local_lru": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "redis": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "valkey": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "dragonfly": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "heat.transport",
+      "options": {
+        "memory": {
+          "state": "available_fake",
+          "notes": "inert：仅配置占位，不实现 Raft、热度交换或成员故障检测；Memory 配置只组合其他六类接口假实现。"
+        },
+        "direct": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "gossip": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "membership.detector",
+      "options": {
+        "memory": {
+          "state": "available_fake",
+          "notes": "inert：仅配置占位，不实现 Raft、热度交换或成员故障检测；Memory 配置只组合其他六类接口假实现。"
+        },
+        "stream_heartbeat": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "swim": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "gossip.mode",
+      "options": {
+        "none": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "scuttlebutt_delta": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "raft.runtime",
+      "options": {
+        "memory": {
+          "state": "available_fake",
+          "notes": "inert：仅配置占位，不实现 Raft、热度交换或成员故障检测；Memory 配置只组合其他六类接口假实现。"
+        },
+        "raft": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "raft.placement",
+      "options": {
+        "hash_fixed": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "dedicated_hot_preset": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "raft.read_mode",
+      "options": {
+        "barrier": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "read_index": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "lease": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "archive.mq",
+      "options": {
+        "memory": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "kafka": {
+          "state": "available_lab",
+          "notes": "R03真实Kafka固定分区适配器；组件工装已覆盖，真实broker全链留16G验证。"
+        },
+        "redpanda": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "jetstream": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "pulsar": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "rocketmq": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "archive.store",
+      "options": {
+        "memory": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "undecided": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        },
+        "postgres": {
+          "state": "available_lab",
+          "notes": "R03 database/sql事务适配器；mysql默认/postgres对照；SQL工装不等于真实数据库验证。"
+        },
+        "mysql": {
+          "state": "available_lab",
+          "notes": "R03 database/sql事务适配器；mysql默认/postgres对照；SQL工装不等于真实数据库验证。"
+        }
+      }
+    },
+    {
+      "key": "archive.analytics",
+      "options": {
+        "off": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "clickhouse": {
+          "state": "planned",
+          "notes": "候选适配器尚未实现。"
+        }
+      }
+    },
+    {
+      "key": "counters.backend",
+      "options": {
+        "local": {
+          "state": "available_fake",
+          "notes": "仅 R00 内存模型或无操作控制；不提供真实运行保证。"
+        },
+        "redis": {
+          "state": "available_lab",
+          "notes": "R02b: Redis CounterStore + 本地周期INCRBY聚合；在线HSET edge_boot分量/Redis时间到期清理/心跳求和；近似统计不参与ACK或幂等。未提供用户点赞HTTP/WS协议或异步持久化。"
+        }
+      }
+    }
+  ],
+  "controls": {
+    "raft.groups": {
+      "allowed": "positive integer",
+      "implemented": [
+        1
+      ]
+    },
+    "raft.online_room_move": {
+      "allowed": [
+        false,
+        true
+      ],
+      "implemented": [
+        false
+      ]
+    },
+    "raft.prevote": {
+      "allowed": [
+        false,
+        true
+      ],
+      "implemented": [
+        false
+      ]
+    },
+    "raft.check_quorum": {
+      "allowed": [
+        false,
+        true
+      ],
+      "implemented": [
+        false
+      ]
+    },
+    "raft.batch": {
+      "allowed": [
+        false,
+        true
+      ],
+      "implemented": [
+        false
+      ]
+    },
+    "raft.pipeline": {
+      "allowed": [
+        1,
+        2,
+        4
+      ],
+      "implemented": [
+        1
+      ]
+    },
+    "sfar.head_move": {
+      "allowed": [
+        false,
+        true
+      ],
+      "implemented": [
+        false
+      ]
+    },
+    "sfar.split_merge": {
+      "allowed": [
+        false,
+        true
+      ],
+      "implemented": [
+        false
+      ]
+    },
+    "sfar.churn_penalty": {
+      "allowed": "finite nonnegative number",
+      "implemented": [
+        0
+      ]
+    },
+    "sfar.cooldown_ms": {
+      "allowed": "uint64 decimal string",
+      "implemented": [
+        "0"
+      ]
+    },
+    "fanout.redis_subchannels": {
+      "allowed": "positive integer",
+      "implemented": "static target grouping; default 1, no adaptive SFAR"
+    },
+    "fanout.redis_sharded": {
+      "allowed": [
+        false,
+        true
+      ],
+      "implemented": [
+        false,
+        true
+      ]
+    }
+  },
+  "default_live": "redis_pubsub",
+  "first_live_alternative": "direct",
+  "database_choice": "mysql",
+  "online_room_move": "UNSUPPORTED",
+  "invalid_combinations": "INVALID_CONFIG",
+  "missing_adapters": "UNSUPPORTED"
+}

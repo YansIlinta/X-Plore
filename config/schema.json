@@ -1,0 +1,464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "X-Plore full experiment configuration",
+  "description": "Shape contract. Cross-field rules, uint64 bounds and capability checks are defined by Go Validate and CheckCapabilities.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "profile": {
+      "type": "string",
+      "enum": [
+        "host3_micro",
+        "lab16g_real"
+      ]
+    },
+    "guarantee_profile": {
+      "type": "string",
+      "enum": [
+        "fake_model",
+        "durable_barrier",
+        "bounded_clock_lease"
+      ]
+    },
+    "index": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "impl": {
+          "type": "string",
+          "enum": ["gomap", "hotring"],
+          "default": "gomap"
+        }
+      },
+      "required": ["impl"]
+    },
+    "fanout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "planner": {
+          "type": "string",
+          "enum": [
+            "memory",
+            "fixed_hash",
+            "consistent_hash",
+            "greedy",
+            "sfar"
+          ]
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "memory",
+            "direct",
+            "direct_tree",
+            "kafka",
+            "redis_pubsub",
+            "redis_streams"
+          ],
+          "default": "redis_pubsub"
+        },
+        "overlay": {
+          "type": "string",
+          "enum": [
+            "none",
+            "explicit_tree",
+            "plumtree"
+          ]
+        },
+        "subscription": {
+          "type": "string",
+          "enum": [
+            "broadcast",
+            "shared_consumer_group"
+          ]
+        },
+        "room_partition_fixed": {
+          "type": "boolean"
+        },
+        "compare_topology": {
+          "type": "boolean"
+        },
+        "redis_sharded": {
+          "type": "boolean",
+          "default": false
+        },
+        "redis_subchannels": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      "required": [
+        "planner",
+        "transport",
+        "overlay",
+        "subscription",
+        "room_partition_fixed",
+        "compare_topology",
+        "redis_sharded",
+        "redis_subchannels"
+      ]
+    },
+    "sfar": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "heat": {
+          "type": "string",
+          "enum": [
+            "off",
+            "on"
+          ]
+        },
+        "drift": {
+          "type": "string",
+          "enum": [
+            "off",
+            "periodic",
+            "detect"
+          ]
+        },
+        "head_move": {
+          "type": "boolean"
+        },
+        "split_merge": {
+          "type": "boolean"
+        },
+        "churn_penalty": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cooldown_ms": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 十进制字符串；Go Load 校验范围。"
+        }
+      },
+      "required": [
+        "heat",
+        "drift",
+        "head_move",
+        "split_merge",
+        "churn_penalty",
+        "cooldown_ms"
+      ]
+    },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "type": "string",
+          "enum": [
+            "none",
+            "memory",
+            "local_lru",
+            "redis",
+            "valkey",
+            "dragonfly"
+          ]
+        }
+      },
+      "required": [
+        "backend"
+      ]
+    },
+    "heat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transport": {
+          "type": "string",
+          "enum": [
+            "memory",
+            "direct",
+            "gossip"
+          ]
+        }
+      },
+      "required": [
+        "transport"
+      ]
+    },
+    "membership": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "detector": {
+          "type": "string",
+          "enum": [
+            "memory",
+            "stream_heartbeat",
+            "swim"
+          ]
+        }
+      },
+      "required": [
+        "detector"
+      ]
+    },
+    "gossip": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "scuttlebutt_delta"
+          ]
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "raft": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runtime": {
+          "type": "string",
+          "enum": [
+            "memory",
+            "raft"
+          ]
+        },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "hash_fixed",
+            "dedicated_hot_preset"
+          ]
+        },
+        "read_mode": {
+          "type": "string",
+          "enum": [
+            "barrier",
+            "read_index",
+            "lease"
+          ]
+        },
+        "groups": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pipeline": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            4
+          ]
+        },
+        "online_room_move": {
+          "type": "boolean"
+        },
+        "prevote": {
+          "type": "boolean"
+        },
+        "check_quorum": {
+          "type": "boolean"
+        },
+        "batch": {
+          "type": "boolean"
+        },
+        "lease_max_clock_drift_ms": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 十进制字符串；Go Load 校验范围。"
+        },
+        "lease_max_pause_ms": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 十进制字符串；Go Load 校验范围。"
+        }
+      },
+      "required": [
+        "runtime",
+        "placement",
+        "read_mode",
+        "groups",
+        "pipeline",
+        "online_room_move",
+        "prevote",
+        "check_quorum",
+        "batch",
+        "lease_max_clock_drift_ms",
+        "lease_max_pause_ms"
+      ]
+    },
+    "archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mq": {
+          "type": "string",
+          "enum": [
+            "memory",
+            "kafka",
+            "redpanda",
+            "jetstream",
+            "pulsar",
+            "rocketmq"
+          ]
+        },
+        "store": {
+          "type": "string",
+          "enum": [
+            "memory",
+            "undecided",
+            "postgres",
+            "mysql"
+          ]
+        },
+        "analytics": {
+          "type": "string",
+          "enum": [
+            "off",
+            "clickhouse"
+          ]
+        }
+      },
+      "required": [
+        "mq",
+        "store",
+        "analytics"
+      ]
+    },
+    "counters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "type": "string",
+          "enum": [
+            "local",
+            "redis"
+          ]
+        },
+        "like_flush_ms": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 十进制字符串；Go Load 校验范围。"
+        },
+        "online_ttl_ms": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "description": "uint64 十进制字符串；Go Load 校验范围。"
+        }
+      },
+      "required": [
+        "backend",
+        "like_flush_ms",
+        "online_ttl_ms"
+      ]
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "memory": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "host_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            },
+            "room_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            },
+            "edge_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            },
+            "fanout_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            },
+            "archive_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            },
+            "cache_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            },
+            "counter_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            }
+          },
+          "required": [
+            "host_bytes",
+            "room_bytes",
+            "edge_bytes",
+            "fanout_bytes",
+            "archive_bytes",
+            "cache_bytes",
+            "counter_bytes"
+          ]
+        },
+        "disk": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "host_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            },
+            "raft_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            },
+            "archive_bytes": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)$",
+              "description": "uint64 十进制字符串；Go Load 校验范围。"
+            }
+          },
+          "required": [
+            "host_bytes",
+            "raft_bytes",
+            "archive_bytes"
+          ]
+        }
+      },
+      "required": [
+        "memory",
+        "disk"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "profile",
+    "guarantee_profile",
+    "fanout",
+    "index",
+    "sfar",
+    "cache",
+    "heat",
+    "membership",
+    "gossip",
+    "raft",
+    "archive",
+    "counters",
+    "resources"
+  ]
+}

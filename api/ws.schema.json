@@ -1,0 +1,608 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xplore:ws:v1",
+  "title": "X-Plore WS v1",
+  "description": "request_id 关联请求。ACK 仅表示多数持久化且 commit/apply；events 以 prev_seq 补链。join 先 buffer 再取边界和 Replay。64 位数统一字符串。外部 append 的 body 由 Edge 规范化，UID/scope 必须认证，不信任客户端声明。 R02 已实现 join/leave/append(仅send_path=ws)/ping 与 events/joined/left/pong/ack/error；status/head/replay 独立请求保留后续接口，当前返回 UNSUPPORTED。默认上行 POST /send 使用 api.AppendRequest JSON，拒绝游客及身份/scope不匹配；默认 WS 仅收。joined 表示服务端固定边界已排队，只有客户端 Next 展示才推进其恢复 cursor。",
+  "$defs": {
+    "uint64": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|18446744073709550[0-9]{3}|18446744073709551[0-5][0-9]{2}|1844674407370955160[0-9]{1}|1844674407370955161[0-4]|18446744073709551615)$",
+      "description": "规范十进制 0..18446744073709551615；禁止 JSON number、前导零、正号、指数。"
+    },
+    "int64": {
+      "type": "string",
+      "pattern": "^(?:(?:0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)|-(?:[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-7]|9223372036854775808))$"
+    },
+    "bytes": {
+      "type": "string",
+      "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$",
+      "contentEncoding": "base64"
+    },
+    "code": {
+      "type": "string",
+      "enum": [
+        "ACK_ACCEPTED",
+        "UNKNOWN",
+        "NOT_LEADER",
+        "NOT_OWNER",
+        "BUSY",
+        "ID_CONFLICT",
+        "SCOPE_EXPIRED",
+        "UNSUPPORTED",
+        "INVALID_CONFIG",
+        "UNAVAILABLE",
+        "EXPIRED",
+        "NEED_REPLAY",
+        "VIEW_CHANGED",
+        "OK"
+      ]
+    },
+    "key": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "client_msg_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "room",
+        "uid",
+        "scope",
+        "client_msg_id"
+      ],
+      "additionalProperties": false
+    },
+    "cursor": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seq": {
+          "$ref": "#/$defs/uint64"
+        }
+      },
+      "required": [
+        "room",
+        "seq"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seq": {
+          "$ref": "#/$defs/uint64"
+        },
+        "prev_seq": {
+          "$ref": "#/$defs/uint64"
+        },
+        "group_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accepted_index": {
+          "$ref": "#/$defs/uint64"
+        },
+        "owner_epoch": {
+          "$ref": "#/$defs/uint64"
+        },
+        "accept_view_epoch": {
+          "$ref": "#/$defs/uint64"
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "original_hash": {
+          "$ref": "#/$defs/bytes"
+        },
+        "payload_hash": {
+          "$ref": "#/$defs/bytes"
+        },
+        "body": {
+          "$ref": "#/$defs/bytes"
+        },
+        "accepted_at": {
+          "$ref": "#/$defs/int64"
+        }
+      },
+      "required": [
+        "room",
+        "seq",
+        "prev_seq",
+        "group_id",
+        "accepted_index",
+        "owner_epoch",
+        "accept_view_epoch",
+        "key",
+        "original_hash",
+        "payload_hash",
+        "body",
+        "accepted_at"
+      ],
+      "additionalProperties": false
+    },
+    "append": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "append"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "original_body": {
+          "$ref": "#/$defs/bytes"
+        },
+        "offset_ms": {
+          "$ref": "#/$defs/int64"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "key",
+        "original_body",
+        "offset_ms"
+      ],
+      "additionalProperties": false
+    },
+    "status": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "status"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "$ref": "#/$defs/key"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "head": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "head"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "room"
+      ],
+      "additionalProperties": false
+    },
+    "join": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "join"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1
+        },
+        "after_seq": {
+          "$ref": "#/$defs/uint64"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "room",
+        "after_seq"
+      ],
+      "additionalProperties": false
+    },
+    "leave": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "leave"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "room"
+      ],
+      "additionalProperties": false
+    },
+    "replay": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "replay"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1
+        },
+        "after_seq": {
+          "$ref": "#/$defs/uint64"
+        },
+        "until_seq": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_bytes": {
+          "$ref": "#/$defs/uint64"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "room",
+        "after_seq",
+        "until_seq",
+        "max_bytes"
+      ],
+      "additionalProperties": false
+    },
+    "ack": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "ack"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "ACK_ACCEPTED"
+          ]
+        },
+        "event": {
+          "$ref": "#/$defs/event"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "code",
+        "event"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "error"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "UNKNOWN",
+            "NOT_LEADER",
+            "NOT_OWNER",
+            "BUSY",
+            "ID_CONFLICT",
+            "SCOPE_EXPIRED",
+            "UNSUPPORTED",
+            "INVALID_CONFIG",
+            "UNAVAILABLE",
+            "EXPIRED",
+            "NEED_REPLAY",
+            "VIEW_CHANGED"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "leader_hint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "head_result": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "head_result"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "room": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accepted": {
+          "$ref": "#/$defs/uint64"
+        },
+        "min_available": {
+          "$ref": "#/$defs/uint64"
+        },
+        "view_epoch": {
+          "$ref": "#/$defs/uint64"
+        },
+        "archive_visible": {
+          "$ref": "#/$defs/uint64"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "room",
+        "accepted",
+        "min_available",
+        "view_epoch",
+        "archive_visible"
+      ],
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "events"
+          ]
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "LIVE",
+            "REPLAY"
+          ]
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        },
+        "next_cursor": {
+          "$ref": "#/$defs/cursor"
+        },
+        "until_seq": {
+          "$ref": "#/$defs/uint64"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "pending": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "mode",
+        "events",
+        "next_cursor",
+        "until_seq",
+        "complete",
+        "pending"
+      ],
+      "additionalProperties": false
+    },
+    "joined": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "joined"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "const": "OK"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "left": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "left"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "const": "OK"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "pong": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "pong"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "const": "OK"
+        }
+      },
+      "required": [
+        "type",
+        "request_id",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "ping": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ping"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "type",
+        "request_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/append"
+    },
+    {
+      "$ref": "#/$defs/status"
+    },
+    {
+      "$ref": "#/$defs/head"
+    },
+    {
+      "$ref": "#/$defs/join"
+    },
+    {
+      "$ref": "#/$defs/leave"
+    },
+    {
+      "$ref": "#/$defs/replay"
+    },
+    {
+      "$ref": "#/$defs/ack"
+    },
+    {
+      "$ref": "#/$defs/error"
+    },
+    {
+      "$ref": "#/$defs/head_result"
+    },
+    {
+      "$ref": "#/$defs/events"
+    },
+    {
+      "$ref": "#/$defs/joined"
+    },
+    {
+      "$ref": "#/$defs/left"
+    },
+    {
+      "$ref": "#/$defs/pong"
+    },
+    {
+      "$ref": "#/$defs/ping"
+    }
+  ]
+}

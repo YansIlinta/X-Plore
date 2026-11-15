@@ -1,0 +1,47 @@
+# 受控实验网络示例：Edge 地址替换为真实实例，公网 TLS/鉴权在部署时接入。
+# 来源：https://nginx.org/en/docs/http/websocket.html
+#       https://nginx.org/en/docs/http/ngx_http_upstream_module.html#least_conn
+worker_processes auto;
+events { worker_connections 4096; }
+http {
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      close;
+    }
+    upstream edge_ws {
+        least_conn;
+        server 127.0.0.1:9201;
+        server 127.0.0.1:9202;
+    }
+    upstream edge_post {
+        server 127.0.0.1:9201;
+        server 127.0.0.1:9202;
+        keepalive 16;
+    }
+    server {
+        listen 127.0.0.1:8080;
+        client_max_body_size 256k;
+        location /ws {
+            proxy_pass http://edge_ws;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_read_timeout 75s;
+            proxy_send_timeout 15s;
+            proxy_buffering off;
+        }
+        location = /send {
+            proxy_pass http://edge_post;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_connect_timeout 2s;
+            proxy_read_timeout 10s;
+            # 接纳结果不确定时由客户端保留原业务 key 查询/重试。
+            proxy_next_upstream off;
+        }
+    }
+}

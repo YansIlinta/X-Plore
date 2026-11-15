@@ -1,0 +1,147 @@
+syntax = "proto3";
+package xplore.v1;
+option go_package = "github.com/YansIlinta/X-Plore/api/pb;pb";
+
+// R00 合同；尚未生成 gRPC runtime。服务不可用时不得伪造业务 ACK。
+enum Code {
+  CODE_UNSPECIFIED = 0;
+  ACK_ACCEPTED = 1;
+  UNKNOWN = 2;
+  NOT_LEADER = 3;
+  NOT_OWNER = 4;
+  BUSY = 5;
+  ID_CONFLICT = 6;
+  SCOPE_EXPIRED = 7;
+  UNSUPPORTED = 8;
+  INVALID_CONFIG = 9;
+  UNAVAILABLE = 10;
+  EXPIRED = 11;
+  NEED_REPLAY = 12;
+  VIEW_CHANGED = 13;
+  OK = 14; // 非接纳操作成功；不是业务 ACK。
+}
+message ResultStatus { Code code = 1; string message = 2; string leader_hint = 3; }
+message BusinessKey { string room = 1; string uid = 2; string scope = 3; string client_msg_id = 4; }
+// JSON 64 位整数必须是规范十进制字符串；bytes 为标准 base64。Seq 可跳号。
+message Event {
+  string room = 1;
+  uint64 seq = 2;
+  uint64 prev_seq = 3;
+  string group_id = 4;
+  uint64 accepted_index = 5;
+  uint64 owner_epoch = 6;
+  uint64 accept_view_epoch = 7;
+  BusinessKey key = 8;
+  bytes original_hash = 9;
+  bytes payload_hash = 10;
+  bytes body = 11;
+  int64 accepted_at = 12; // Unix 毫秒。
+}
+message Cursor { string room = 1; uint64 seq = 2; }
+message AppendRequest {
+  BusinessKey key = 1;
+  bytes original_body = 2;
+  bytes body = 3; // 首次规范化/过滤结果不可变。
+  int64 offset_ms = 4;
+  uint64 owner_epoch = 5;
+}
+// ACK_ACCEPTED 仅在完整正文、原结果经 Raft 多数持久化并 commit/apply 后。
+message AcceptResult { ResultStatus status = 1; Event event = 2; }
+message StatusRequest { BusinessKey key = 1; }
+message HeadRequest { string room = 1; }
+message HeadResult {
+  ResultStatus status = 1;
+  string room = 2;
+  uint64 accepted = 3;
+  uint64 min_available = 4;
+  uint64 view_epoch = 5;
+  uint64 archive_visible = 6;
+}
+message TailRequest {
+  string room = 1; uint64 after_seq = 2; uint64 view_epoch = 3;
+  string arc_id = 4; string worker_boot = 5; uint64 credit_bytes = 6;
+}
+message TailBatch { ResultStatus status = 1; repeated Event events = 2; Cursor next_cursor = 3; }
+message ReadRangeRequest { string room = 1; uint64 after_seq = 2; uint64 until_seq = 3; uint64 max_bytes = 4; }
+// UntilSeq 固定；只沿真实 prev 链前进，不按整数连续性判断完整。
+message ReadRangeResult {
+  ResultStatus status = 1; repeated Event events = 2; Cursor next_cursor = 3;
+  uint64 until_seq = 4; bool complete = 5; bool pending = 6;
+}
+message Target { string edge_id = 1; string edge_boot = 2; uint32 lane = 3; }
+message TargetSnapshot { uint64 membership_revision = 1; repeated Target targets = 2; }
+// Arc 是 TargetSnapshot 环上的半开连续区间；全环时 length=targets 数量。
+message Arc { string arc_id = 1; uint32 start = 2; uint32 length = 3; string worker_id = 4; string worker_boot = 5; }
+message Plan {
+  string plan_id = 1; uint64 base_view_epoch = 2; uint64 membership_revision = 3;
+  uint32 head_index = 4; repeated Arc arcs = 5; repeated string worker_boot_ids = 6;
+  double cost_estimate = 7; TargetSnapshot snapshot = 8;
+}
+message CommittedView {
+  uint64 view_epoch = 1; uint64 install_index = 2; uint64 boundary_seq = 3;
+  string plan_id = 4; Plan plan = 5;
+}
+message InstallViewRequest { string room = 1; uint64 expected_view = 2; string plan_id = 3; uint64 membership_revision = 4; Plan plan = 5; }
+message InstallViewResult { ResultStatus status = 1; CommittedView view = 2; }
+message ViewStatusRequest { string room = 1; string plan_id = 2; }
+message RetiredTarget { Target target = 1; bool stopped = 2; bool replay_established = 3; }
+// 退休只释放传输任务；不能回收正文、业务 key 或 outbox。
+message RetireViewRequest { string room = 1; string plan_id = 2; repeated RetiredTarget targets = 3; }
+message ReportTargetsRequest {
+  string room = 1; string edge_id = 2; string edge_boot = 3;
+  uint64 revision = 4; repeated Target targets = 5;
+}
+message TargetLoad {
+  Target target = 1; uint64 wire_bytes = 2; uint64 cpu_ns = 3;
+  uint64 batches = 4; uint64 queue_wait_ns = 5; uint64 subscribers = 6;
+}
+message ReportLoadRequest {
+  string room = 1; string worker_id = 2; string worker_boot = 3;
+  uint64 revision = 4; int64 measured_at = 5; uint64 window_ms = 6;
+  repeated TargetLoad targets = 7; double room_events_per_second = 8;
+}
+message ReportResult { ResultStatus status = 1; uint64 accepted_revision = 2; }
+enum DeliveryMode { DELIVERY_UNSPECIFIED = 0; LIVE = 1; REPLAY = 2; }
+message DeliveryEnvelope { Event event = 1; uint64 view_epoch = 2; uint64 lane_mask = 3; DeliveryMode mode = 4; }
+// 发布水位属于 group/topic_epoch/partition，不能与房间 seq 相减。
+message PublishPosition { string group_id = 1; string topic = 2; uint64 topic_epoch = 3; uint32 partition = 4; uint64 outbox_index = 5; }
+message ExportRecord { PublishPosition position = 1; Event event = 2; }
+message PublishBatchRequest { repeated ExportRecord records = 1; Source source = 2; }
+message PublishBatchResult { ResultStatus status = 1; PublishPosition published = 2; repeated SourcePosition positions = 3; }
+// Broker ACK 后才提交连续发布位置；发布成功不授权删除 Raft 正文。
+message MarkPublishedRequest { PublishPosition published = 1; }
+// SourcePosition.Token 只由适配器解释；Kafka offset 不是通用接口的整数水位。
+message Source { string engine = 1; string stream = 2; string shard = 3; }
+message SourcePosition { string engine = 1; string stream = 2; string shard = 3; string token = 4; }
+message Assignment { string consumer = 1; Source source = 2; uint64 generation = 3; }
+message Record { SourcePosition position = 1; Event event = 2; }
+message Checkpoint { SourcePosition position = 1; uint64 generation = 2; }
+// From 是事务前置位点；Through 是本批全部事件成功后的连续位点。
+// 三唯一键、prev 可见链与 Through/generation 必须同事务落库。
+message ArchiveBatch {
+  Assignment assignment = 1;
+  SourcePosition from = 2;
+  SourcePosition through = 3;
+  repeated Event events = 4;
+}
+message ApplyArchiveBatchRequest { ArchiveBatch batch = 1; }
+message ApplyArchiveBatchResult { ResultStatus status = 1; Checkpoint checkpoint = 2; }
+service RoomService {
+  rpc Append(AppendRequest) returns (AcceptResult);
+  rpc Status(StatusRequest) returns (AcceptResult);
+  rpc Head(HeadRequest) returns (HeadResult);
+  rpc Tail(TailRequest) returns (stream TailBatch);
+  rpc ReadRange(ReadRangeRequest) returns (ReadRangeResult);
+  rpc InstallView(InstallViewRequest) returns (InstallViewResult);
+  rpc ViewStatus(ViewStatusRequest) returns (InstallViewResult);
+  rpc RetireView(RetireViewRequest) returns (ResultStatus);
+  rpc MarkPublished(MarkPublishedRequest) returns (ResultStatus);
+}
+service PlannerService {
+  rpc ReportTargets(ReportTargetsRequest) returns (ReportResult);
+  rpc ReportLoad(ReportLoadRequest) returns (ReportResult);
+}
+service ArchiveService {
+  rpc PublishBatch(PublishBatchRequest) returns (PublishBatchResult);
+  rpc ApplyArchiveBatch(ApplyArchiveBatchRequest) returns (ApplyArchiveBatchResult);
+}
